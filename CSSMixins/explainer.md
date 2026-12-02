@@ -122,7 +122,7 @@ shared recipe lives in one place and each card supplies its background:
 }
 
 .card {
-  @apply --surface(rebeccapurple);
+  @apply --surface(var(--app-background, rebeccapurple));
 }
 
 .featured-card {
@@ -204,7 +204,10 @@ produce static output during a build.
 
 * **Repeat the declarations or share classes.** This works today with no new
   CSS feature, but repeated declarations must be updated in every copy.
-  Shared classes can reuse fixed styles but aren't as easy to parameterize.
+  Shared classes can reuse fixed styles but aren't as easy to parameterize. 
+  Shared classes also require each element's markup to opt into the shared 
+  presentation. Mixins let authors apply that presentation through existing 
+  selectors, without adding presentation-specific classes to the HTML.
 * **Use custom properties or custom functions.** These are useful for sharing
   individual values and calculations. They do not, on their own, insert a
   group of declarations and nested rules at an application site.
