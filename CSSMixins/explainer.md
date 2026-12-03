@@ -16,9 +16,6 @@ text.
 * Current Editor's Draft: [CSS Custom Functions and Mixins](https://drafts.csswg.org/css-mixins/)
 * Current design discussion: [CSSWG issue 14243](https://github.com/w3c/csswg-drafts/issues/14243)
 
-The CSSWG's August 2026 resolutions on the mixin authoring model are being
-worked into the design and its open issues.
-
 ## Participate
 
 * [CSSWG mixin issues](https://github.com/w3c/csswg-drafts/issues?q=is%3Aissue+label%3Acss-mixins-2)
@@ -31,6 +28,7 @@ worked into the design and its open issues.
 * [Goals](#goals)
 * [Non-goals](#non-goals)
 * [Proposed author-facing model](#proposed-author-facing-model)
+* [Private custom properties with `@private`](#private-custom-properties-with-private)
 * [Alternatives considered](#alternatives-considered)
 * [Accessibility, internationalization, privacy, and security](#accessibility-internationalization-privacy-and-security)
 * [References](#references-and-acknowledgements)
@@ -51,8 +49,7 @@ values and custom properties without a preprocessing step.
 
 ## User-facing problem
 
-This is primarily an authoring feature: people using a website would not
-invoke mixins themselves. But when a site repeats a component's styling in
+When a site repeats a component's styling in
 several places, a later change can miss one copy. For example, the border
 of one card may be updated for clarity while an otherwise identical card
 keeps the old treatment. A single, shared block of declarations 
@@ -112,13 +109,9 @@ shared recipe lives in one place and each card supplies its background:
 
 ```css
 @mixin --surface(--background <color>) {
-  @private {
-    --outline-color: color-mix(in srgb, var(--background), black 20%);
-  }
-
   color: white;
   background: var(--background);
-  border: 1px solid var(--outline-color);
+  border: 1px solid color-mix(in srgb, var(--background), black 20%);
 }
 
 .card {
@@ -130,7 +123,18 @@ shared recipe lives in one place and each card supplies its background:
 }
 ```
 
-Here the mixin supplies several related declarations from one reusable definition. Its parameter provides the background color, while the private custom property is an intermediate value used to compute the border. The specification defines @private as a way to create lexically scoped private custom properties within a style rule and its nested rules. References to their names are rewritten to unique private names, so they do not collide with same-named ordinary custom properties. Changing the shared border treatment would update both card variants without editing each call site. Authors remain responsible for checking text contrast with any supplied background.
+Here the mixin supplies several related declarations from one reusable
+definition. Its parameter provides the background color, which is also used
+to compute the border color. Changing the shared border treatment would update
+both card variants without editing each call site. Authors remain
+responsible for checking text contrast with any supplied background.
+
+This is different from a custom function, which computes a CSS value for use
+inside a property value. A mixin operates at the style-rule level and can
+provide multiple declarations and nested CSS rules. It can therefore express
+reusable styling that a single custom property cannot; unlike a preprocessor,
+it is intended to work in the browser's CSS environment rather than only
+produce static output during a build.
 
 Mixins can also reuse conditional styles. For example, a centered layout could
 start with a flex fallback and switch to grid where it is supported, without
@@ -193,12 +197,56 @@ which internal rule uses the shared presentation, and the surrounding site can
 update the treatment in one place. Mixin lookup across tree scopes is resolved
 to use loose name matching.
 
-This is different from a custom function, which computes a CSS value for use
-inside a property value. A mixin operates at the style-rule level and can
-provide multiple declarations and nested CSS rules. It can therefore express
-reusable styling that a single custom property cannot; unlike a preprocessor,
-it is intended to work in the browser's CSS environment rather than only
-produce static output during a build.
+## Private custom properties with `@private`
+
+`@private` is an independent feature that can be used in an ordinary style
+rule, without a mixin. It lets authors name intermediate values without
+colliding with ordinary custom properties used elsewhere in the stylesheet.
+For example, a card can reuse a calculated color for its border and a nested
+heading's separator:
+
+```css
+.card {
+  @private {
+    --outline-color: color-mix(in srgb, var(--app-background, rebeccapurple), black 20%);
+  }
+
+  border: 1px solid var(--outline-color);
+
+  & > h2 {
+    border-bottom: 1px solid var(--outline-color);
+  }
+}
+```
+
+The private name is lexically scoped to the enclosing style rule and its
+nested rules: which private property a reference names depends on where the
+reference is written in the stylesheet, not on which elements match.
+The model rewrites the declaration and references to a unique private name,
+so an ordinary `--outline-color` property does not override this intermediate
+value, and this declaration does not override the ordinary property.
+
+In this example, the heading inherits the private value from its parent card.
+
+The same feature composes with `@mixin` when a reusable recipe needs an
+intermediate value. The earlier surface mixin could instead be written as:
+
+```css
+@mixin --surface(--background <color>) {
+  @private {
+    --outline-color: color-mix(in srgb, var(--background), black 20%);
+  }
+
+  color: white;
+  background: var(--background);
+  border: 1px solid var(--outline-color);
+}
+```
+
+The existing `@apply` calls stay the same. The background remains an explicit
+parameter, while the outline color is an implementation detail of the recipe.
+Ordinary custom-property declarations in a mixin's body remain part of its
+emitted styles; `@private` explicitly marks the ones that need private names.
 
 ## Alternatives considered
 
