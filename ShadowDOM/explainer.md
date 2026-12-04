@@ -301,6 +301,65 @@ as UTF-8. In supporting browsers, import links use the stricter
 module script fetch and decoding semantics. In unsupported browsers, the
 `href` fallback uses classic stylesheet fetch and decoding semantics.
 
+### Extending the `import` attribute to other elements and module types
+
+This proposal defines `import` only for `<link rel="stylesheet">`. Future
+extensions should follow the same model—**one specifier per resource slot,
+many uses per module instance, and fallback to the corresponding URL
+attribute**—and define how `import` fits into each element's processing and
+security checks.
+
+`import` fits best on elements that consume or preload a single module entry
+point. For example, `<script type="module" import="foo">` could load and
+execute a module graph, while `<link rel="modulepreload" import="foo">` could
+prepare it without executing it. The preload is reused when both share a
+module map, request URL, and module type—with `as` selecting the destination
+and type (including `style`, `json`, and `text`). As with
+[stylesheet links](#compatibility-with-classic-link-relstylesheet-behavior),
+`src` and `href` should serve as fallbacks for unsupported browsers, rather
+than retries after failed imports.
+
+Other elements that fetch subresources would need more design work to support
+the `import` attribute. If image or video modules are added, `<img>` and
+`<video>` could consume one via `import`, but would need to define how it
+interacts with `srcset`, `<picture>`, or `<source>`. Unlike `<link>` and
+`<script>`, some elements may also need additional attributes or events to
+support module fetch options (such as `integrity` or `referrerpolicy`) and
+lifecycle notifications.
+
+Referencing modules from CSS (such as a future font module in `@font-face`)
+is outside the scope of this HTML attribute and would need to be defined by
+the CSS Working Group, though `<link rel="modulepreload">` could still
+preload such a module if HTML supports font modules (and defines an `as`
+mapping for them). The interaction with import maps would also need careful
+consideration for specifiers referenced from external stylesheets.
+
+Finally, `import` is a poor fit for elements and link relations that do not
+fetch subresources for the document, such as `<a>` and `<iframe>` (navigation),
+`<form>` (submission), or `<link rel="preconnect">` (connection hints). Unlike
+document subresources such as images, video, or fonts, these operations are
+fundamentally outside the module system.
+
+### CSS `@import` is unaffected and unconstrained
+
+CSS `@import` loads a stylesheet from within another stylesheet, using classic
+stylesheet fetching and CSSOM ownership semantics that differ from module
+imports. Constructed stylesheets do not currently support `@import` rules
+(any `@import` rules are ignored when parsing), and CSS module scripts inherit
+this limitation. Because import links apply CSS module scripts, they do as
+well.
+
+This proposal makes no changes to CSS `@import` and imposes no constraints on
+future work in this area. Because `<link rel="stylesheet" import="...">` lives
+entirely in HTML and delegates to the existing CSS module script mechanism, it
+introduces no new CSS syntax, `@import` behavior, or web-compatibility lock-in
+beyond what JavaScript CSS module imports already have today. Defining module
+imports from within CSS will require careful design from both the CSS Working
+Group and WHATWG (see
+[earlier discussion on `@import` in CSS module scripts](https://github.com/WICG/webcomponents/issues/759#issuecomment-490685490)).
+Whatever CSS module scripts eventually support, import links will naturally
+inherit it.
+
 ## Alternate proposals
 
 ### The `shadowrootadoptedstylesheets` attribute
