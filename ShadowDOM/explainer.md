@@ -304,16 +304,16 @@ module script fetch and decoding semantics. In unsupported browsers, the
 ### Extending the `import` attribute to other elements and module types
 
 This proposal defines `import` only for `<link rel="stylesheet">`. Future
-extensions should follow the same model—**one specifier per resource slot,
+extensions should follow the same model - **one specifier per resource slot,
 many uses per module instance, and fallback to the corresponding URL
-attribute**—and define how `import` fits into each element's processing and
+attribute** - and define how `import` fits into each element's processing and
 security checks.
 
 `import` fits best on elements that consume or preload a single module entry
 point. For example, `<script type="module" import="foo">` could load and
 execute a module graph, while `<link rel="modulepreload" import="foo">` could
 prepare it without executing it. The preload is reused when both share a
-module map, request URL, and module type—with `as` selecting the destination
+module map, request URL, and module type - with `as` selecting the destination
 and type (including `style`, `json`, and `text`). As with
 [stylesheet links](#compatibility-with-classic-link-relstylesheet-behavior),
 `src` and `href` should serve as fallbacks for unsupported browsers, rather
