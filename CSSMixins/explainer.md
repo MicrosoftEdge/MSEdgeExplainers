@@ -220,8 +220,7 @@ heading's separator:
 ```
 
 The private name is lexically scoped to the enclosing style rule and its
-nested rules: which private property a reference names depends on where the
-reference is written in the stylesheet, not on which elements match.
+nested rules.
 The model rewrites the declaration and references to a unique private name,
 so an ordinary `--outline-color` property does not override this intermediate
 value, and this declaration does not override the ordinary property.
