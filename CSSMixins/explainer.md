@@ -227,8 +227,9 @@ value, and this declaration does not override the non-private value.
 
 In this example, the heading inherits the private value from its parent card.
 
-The same feature composes with `@mixin` when a reusable recipe needs an
-intermediate value. The earlier surface mixin could instead be written as:
+`@private` can be composed with `@mixin` when a reusable recipe needs an
+intermediate value that should not leak out of the mixin's scope.
+The earlier surface mixin could instead be written as:
 
 ```css
 @mixin --surface(--background <color>) {
