@@ -246,7 +246,7 @@ The earlier surface mixin could instead be written as:
 The existing `@apply` calls stay the same. The background remains an explicit
 parameter, while the outline color is an implementation detail of the recipe.
 Ordinary custom-property declarations in a mixin's body remain part of its
-emitted styles; `@private` explicitly marks the ones that need private names.
+emitted styles; `@private` explicitly marks the ones that remain encapsulated.
 
 ## Alternatives considered
 
