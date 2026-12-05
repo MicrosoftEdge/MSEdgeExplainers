@@ -222,8 +222,8 @@ heading's separator:
 The private name is lexically scoped to the enclosing style rule and its
 nested rules.
 The model rewrites the declaration and references to a unique private name,
-so an ordinary `--outline-color` property does not override this intermediate
-value, and this declaration does not override the ordinary property.
+so a non-private `--outline-color` declaration does not override this private
+value, and this declaration does not override the non-private value.
 
 In this example, the heading inherits the private value from its parent card.
 
