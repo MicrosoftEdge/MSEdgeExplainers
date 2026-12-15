@@ -301,64 +301,57 @@ as UTF-8. In supporting browsers, import links use the stricter
 module script fetch and decoding semantics. In unsupported browsers, the
 `href` fallback uses classic stylesheet fetch and decoding semantics.
 
-### Extending the `import` attribute to other elements and module types
+### Extensibility with CSS @import and other module types
 
-This proposal defines `import` only for `<link rel="stylesheet">`. Future
-extensions should follow the same model - **one specifier per resource slot,
-many uses per module instance, and fallback to the corresponding URL
-attribute** - and define how `import` fits into each element's processing and
-security checks.
+For a detailed proposal of how the `import `attribute could work with other
+module types and CSS `@import`, see [Meta: Module importing for CSS and other resource types
+](https://github.com/whatwg/html/issues/13401).
 
-`import` fits best on elements that consume or preload a single module entry
-point. For example, `<script type="module" import="foo">` could load and
-execute a module graph, while `<link rel="modulepreload" import="foo">` could
-prepare it without executing it. The preload is reused when both share a
-module map, request URL, and module type - with `as` selecting the destination
-and type (including `style`, `json`, and `text`). As with
-[stylesheet links](#compatibility-with-classic-link-relstylesheet-behavior),
-`src` and `href` should serve as fallbacks for unsupported browsers, rather
-than retries after failed imports.
+### Staging module link imports before enabling module imports from CSS is safe
 
-Other elements that fetch subresources would need more design work to support
-the `import` attribute. If image or video modules are added, `<img>` and
-`<video>` could consume one via `import`, but would need to define how it
-interacts with `srcset`, `<picture>`, or `<source>`. Unlike `<link>` and
-`<script>`, some elements may also need additional attributes or events to
-support module fetch options (such as `integrity` or `referrerpolicy`) and
-lifecycle notifications.
+Importing modules from within CSS via `@import` is a separate feature, and the
+specific syntax will be determined by the CSS Working Group. One proposal is
+adding a `module` keyword to `url()` syntax, e.g. `@import url("..." module)`.
 
-Referencing modules from CSS (such as a future font module in `@font-face`)
-is outside the scope of this HTML attribute and would need to be defined by
-the CSS Working Group, though `<link rel="modulepreload">` could still
-preload such a module if HTML supports font modules (and defines an `as`
-mapping for them). The interaction with import maps would also need careful
-consideration for specifiers referenced from external stylesheets.
+Module link imports can be released before CSS module `@import` support because
+CSS `@supports named-feature(...)` provides feature detection within CSS
+without double-fetching. Giving CSS module imports a named feature (for
+example, `module-import`) would allow detection in both JavaScript
+(`CSS.supports("named-feature(module-import)")`) and CSS
+(`@import url("fallback.css") supports(not named-feature(module-import));`).
 
-Finally, `import` is a poor fit for elements and link relations that do not
-fetch subresources for the document, such as `<a>` and `<iframe>` (navigation),
-`<form>` (submission), or `<link rel="preconnect">` (connection hints). Unlike
-document subresources such as images, video, or fonts, these operations are
-fundamentally outside the module system.
+During rollout, browsers fall into three tiers:
 
-### CSS `@import` is unaffected and unconstrained
+| Tier | `<link import>` | `@import url("..." module)` + `named-feature(module-import)` |
+| --- | --- | --- |
+| Tier 0 (Old) | No | No |
+| Tier 1 (Intermediate) | Yes | No |
+| Tier 2 (Full) | Yes | Yes |
 
-CSS `@import` loads a stylesheet from within another stylesheet, using classic
-stylesheet fetching and CSSOM ownership semantics that differ from module
-imports. Constructed stylesheets do not currently support `@import` rules
-(any `@import` rules are ignored when parsing), and CSS module scripts inherit
-this limitation. Because import links apply CSS module scripts, they do as
-well.
+Authors can adopt both features across three stages without breaking Tier 1
+browsers:
 
-This proposal makes no changes to CSS `@import` and imposes no constraints on
-future work in this area. Because `<link rel="stylesheet" import="...">` lives
-entirely in HTML and delegates to the existing CSS module script mechanism, it
-introduces no new CSS syntax, `@import` behavior, or web-compatibility lock-in
-beyond what JavaScript CSS module imports already have today. Defining module
-imports from within CSS will require careful design from both the CSS Working
-Group and WHATWG (see
-[earlier discussion on `@import` in CSS module scripts](https://github.com/WICG/webcomponents/issues/759#issuecomment-490685490)).
-Whatever CSS module scripts eventually support, import links will naturally
-inherit it.
+1. **Stage 1 — `<link import>` ships first (Tier 0 + Tier 1)**: Authors can
+   either link each stylesheet explicitly with `href` fallbacks (e.g.,
+   `<link rel="stylesheet" import="a" href="/a.css">` and
+   `<link rel="stylesheet" import="foo" href="/foo.css">`) or use a bundler to
+   inline imports into a single static CSS file (e.g., `/foo-bundled.css`).
+   Tier 0 uses `href`; Tier 1 loads the stylesheets as modules.
+2. **Stage 2 — CSS `@import ... module` and `named-feature(module-import)` ship
+   (Tier 0 + Tier 1 + Tier 2)**:
+   - *Pure HTML/CSS*: Add `@import url("a" module);` to `/foo.css` and keep
+     `<link rel="stylesheet" import="a" href="/a.css">`. Tier 0 and Tier 1
+     ignore the module `@import` because `"a"` is already linked; Tier 2 hits
+     the cached `"a"` module with no extra fetch.
+   - *Single `<link>` with JS*: Dynamically generate the import map using
+     `CSS.supports("named-feature(module-import)")` to resolve `"foo"` to
+     `/foo.css` (Tier 2) or a bundled `/foo-bundled.css` (Tier 1), while
+     `<link rel="stylesheet" import="foo" href="/foo-classic.css">` handles
+     Tier 0.
+3. **Stage 3 — Tier 1 ages out**: Remove the redundant `<link import="a">` (in
+   the pure HTML/CSS path) or the inline script and `/foo-bundled.css` (in the
+   JS path), leaving a single static import map and
+   `<link rel="stylesheet" import="foo" href="/foo-classic.css">`.
 
 ## Alternate proposals
 
