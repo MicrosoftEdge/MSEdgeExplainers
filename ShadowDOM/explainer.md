@@ -314,13 +314,13 @@ specific syntax will be determined by the CSS Working Group. One proposal is
 adding a `module` keyword to `url()` syntax, e.g. `@import url("..." module)`.
 
 Module link imports can be released before CSS module `@import` support because
-CSS `@supports named-feature(...)` provides feature detection within CSS
-without double-fetching. Giving CSS module imports a named feature (for
-example, `module-import`) would allow detection in both JavaScript
+CSS `@supports named-feature(...)` provides flexible feature detection within
+CSS. Giving CSS module imports a named feature (for example, `module-import`)
+would allow detection in both JavaScript
 (`CSS.supports("named-feature(module-import)")`) and CSS
 (`@import url("fallback.css") supports(not named-feature(module-import));`).
 
-During rollout, browsers fall into three tiers:
+As these features roll out, browsers fall into three tiers:
 
 | Tier | `<link import>` | `@import url("..." module)` + `named-feature(module-import)` |
 | --- | --- | --- |
@@ -328,37 +328,36 @@ During rollout, browsers fall into three tiers:
 | Tier 1 (Intermediate) | Yes | No |
 | Tier 2 (Full) | Yes | Yes |
 
-Authors can adopt both features across three stages without breaking Tier 1
-browsers:
+Sites can move through this rollout in three stages without breaking Tier 1:
 
-1. **Stage 1 — `<link import>` ships first (Tier 0 + Tier 1)**: Because CSS
-   modules cannot use `@import` yet, stylesheets loaded via `import` must be
-   `@import`-free. Authors can either keep `/a.css` and `/foo.css` as separate
-   files and link both in HTML with `href` fallbacks (e.g.,
-   `<link rel="stylesheet" import="a" href="/a.css">` and
-   `<link rel="stylesheet" import="foo" href="/foo.css">`), or use a bundler to
-   inline imports into a single static CSS file (e.g., `/foo-bundled.css`)
-   linked via `<link rel="stylesheet" import="foo" href="/foo-bundled.css">`.
-   Tier 0 uses `href`; Tier 1 loads the stylesheets as modules.
-2. **Stage 2 — CSS `@import ... module` and `named-feature(module-import)` ship
-   (Tier 0 + Tier 1 + Tier 2)**:
-   - *Pure HTML/CSS*: Add `@import url("a" module);` to `/foo.css` and keep
-     `<link rel="stylesheet" import="a" href="/a.css">` in HTML. Tier 0 and
-     Tier 1 ignore the module `@import` (safe because `"a"` is already linked);
-     Tier 2 hits the cached `"a"` module with no extra fetch.
-   - *Single `<link>` with JS*: Update `/foo.css` to add
-     `@import url("a" module);`, keep `/foo-bundled.css` (inlining `/a.css`)
-     for Tier 1, and provide `/foo-classic.css` (using `@import url("/a.css");`
-     or bundled styles) as the `href` fallback for Tier 0. Dynamically generate
-     the import map using `CSS.supports("named-feature(module-import)")` to
-     resolve `"foo"` to `/foo.css` (Tier 2) or `/foo-bundled.css` (Tier 1),
-     with `<link rel="stylesheet" import="foo" href="/foo-classic.css">`.
-3. **Stage 3 — Tier 1 ages out**: No further changes to `/foo.css` are needed.
-   In the pure HTML/CSS path, remove the redundant `<link import="a">` (and if
-   Tier 0 is still supported, point `href` on the remaining link to
-   `/foo-classic.css`). In the JS path, delete `/foo-bundled.css` and the
-   inline `<script>`, leaving a static import map and
-   `<link rel="stylesheet" import="foo" href="/foo-classic.css">`.
+1. **Stage 1: `<link import>` ships first (Tier 0 and Tier 1).** Since CSS
+   modules don't support `@import` yet, stylesheets loaded via `import` can't
+   use `@import`. You can either keep `/a.css` and `/foo.css` separate and link
+   both with `href` fallbacks (`<link rel="stylesheet" import="a" href="/a.css">`
+   and `<link rel="stylesheet" import="foo" href="/foo.css">`), or bundle
+   imports into one static file (`/foo-bundled.css`) and link that instead.
+   Tier 0 falls back to `href`, and Tier 1 loads the modules.
+2. **Stage 2: CSS `@import ... module` and `named-feature(module-import)` ship
+   (all tiers).** Add `@import url("a" module);` to `/foo.css`. From there, you
+   have two options while Tier 1 is still around:
+   - **Pure HTML/CSS:** Keep `<link rel="stylesheet" import="a" href="/a.css">`
+     in the HTML. Tier 0 and Tier 1 ignore the module `@import` (which is fine
+     since `"a"` is already linked), and Tier 2 reuses the already-cached `"a"`
+     module without refetching.
+   - **Single `<link>` with JS:** Also add
+     `@import url("/a.css") supports(not named-feature(module-import));` to
+     `/foo.css`, and build the import map in JS with
+     `CSS.supports("named-feature(module-import)")` so `"foo"` maps to
+     `/foo.css` on Tier 2 and `/foo-bundled.css` on Tier 1. A single
+     `<link rel="stylesheet" import="foo" href="/foo.css">` then works across
+     all three tiers (Tier 0 loads `/foo.css` via `href` and runs the gated
+     classic `@import`; Tier 2 skips it).
+3. **Stage 3: Tier 1 ages out.** If you used the pure HTML/CSS approach, remove
+   `<link import="a">` and add
+   `@import url("/a.css") supports(not named-feature(module-import));` to
+   `/foo.css` if you still support Tier 0. If you used the JS approach, delete
+   `/foo-bundled.css` and the inline `<script>`, leaving a static import map
+   and `<link rel="stylesheet" import="foo" href="/foo.css">`.
 
 ## Alternate proposals
 
