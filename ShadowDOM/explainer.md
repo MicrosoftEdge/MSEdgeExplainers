@@ -301,11 +301,11 @@ as UTF-8. In supporting browsers, import links use the stricter
 module script fetch and decoding semantics. In unsupported browsers, the
 `href` fallback uses classic stylesheet fetch and decoding semantics.
 
-### Extensibility with CSS @import and other module types
+### Extensibility with CSS `@import` and other module types
 
-For a detailed proposal of how the `import `attribute could work with other
-module types and CSS `@import`, see [Meta: Module importing for CSS and other resource types
-](https://github.com/whatwg/html/issues/13401).
+For a detailed proposal and discussion of how the `import` attribute could work
+with other module types and CSS `@import`, see
+[Meta: Module importing for CSS and other resource types](https://github.com/whatwg/html/issues/13401).
 
 ### Staging module link imports before enabling module imports from CSS is safe
 
