@@ -20,7 +20,7 @@ The CSS Linked Parameters Module Level 1 has been published as a [W3C Working Dr
 
 ## Introduction
 
-CSS Linked Parameters provides a way for developers to pass CSS values for named parameters into linked resources. This explainer focuses on applying CSS Linked Parameters to external SVGs. Parameters can be supplied through the `link-parameters` property, link parameter directives in URLs, or `param()` modifiers in `url()`. Developers specify each parameter using `param(<dashed-ident>, <declaration-value>?)`, and the external SVG accesses it as a [custom environment variable](https://drafts.csswg.org/css-env/#environment) through `env()`. This allows authors to reuse the same external SVG file with different theme colors or design tokens, without inlining it or maintaining duplicate variants.
+CSS Linked Parameters provides a way for developers to pass CSS values for named parameters into linked resources. This explainer focuses on applying CSS Linked Parameters to external SVGs. Parameters can be supplied through the `link-parameters` property, link parameter directives in URLs, or `param()` modifiers in `url()`. Developers specify each parameter using `param()`, as in `param(--fill-color: blue)` or `param(color: blue)`. The external SVG accesses a parameter with a `<dashed-ident>` name as a [custom environment variable](https://drafts.csswg.org/css-env/#environment) through `env()`. Parameters named `color` or `accent-color` set those properties on the SVG's root element through the SVG UA stylesheet. This allows authors to reuse the same external SVG file with different theme colors or design tokens, without inlining it or maintaining duplicate variants.
 
 ---
 
@@ -72,12 +72,12 @@ A new CSS property, `link-parameters`, sets named parameters on an element or ps
 ```css
 /* Set a single parameter */
 img {
-  link-parameters: param(--color, blue);
+  link-parameters: param(--fill-color: blue);
 }
 
 /* Set multiple parameters */
 img {
-  link-parameters: param(--color, blue), param(--size, 24px);
+  link-parameters: param(color: blue), param(--stroke-width: 2);
 }
 
 /* Reset to no parameters */
@@ -90,7 +90,7 @@ img {
 <!-- Set a parameter on an SVG loaded as a document -->
 <iframe
   src="icon.svg"
-  style="link-parameters: param(--color, blue)">
+  style="link-parameters: param(color: blue)">
 </iframe>
 ```
 
@@ -108,22 +108,27 @@ img {
 Where `<param()>` is defined as:
 
 ```
-<param()> = param( <dashed-ident>, <declaration-value>? )
+<param()> = param( <param-spec> [ ':' <declaration-value>? ]? )
+<param-spec> = color | accent-color | [ <dashed-ident> <css-type>? ]
 ```
 
-The value after the comma is optional; if omitted, it represents an empty value, as in `param(--foo,)`.
+Per [CSSWG resolution](https://github.com/w3c/csswg-drafts/issues/14275), a colon separates the link parameter's name from its value. The colon and value are optional:
 
-Per [CSSWG resolution](https://github.com/w3c/csswg-drafts/issues/13767), the comma after `<dashed-ident>` is mandatory. `param(--foo)` without a comma is a parse error.
+- `param(--foo: blue)` gives the link parameter the value `blue`.
+- `param(--foo:)` gives the link parameter an empty value.
+- `param(--foo)` gives the link parameter the value of the `--foo` custom property on the element.
+
+A `<dashed-ident>` name can be followed by an optional `<css-type>`, with or without a value, as in `param(--foo <color>: currentcolor)`. The value is parsed as that type and resolved on the element before it is passed into the SVG. In this example, the SVG receives the element's resolved color rather than the `currentcolor` keyword. Without a type, as in `param(--foo: currentcolor)`, the SVG receives the `currentcolor` keyword itself. If the value fails to parse as the given type, the link parameter is invalid and ignored. For `color` and `accent-color`, the link parameter's type is `<color>`.
 
 ### 2. Link parameter directives in URLs
 
 Parameters can also be passed directly in an external SVG URL using a [link parameter directive](https://drafts.csswg.org/css-link-params/#url-frag):
 
 ```html
-<img src="icon.svg#:~:param(--color,green)">
+<img src="icon.svg#:~:param(--fill-color:green)">
 
 <!-- Multiple link parameter directives separated by & -->
-<img src="icon.svg#:~:param(--color,green)&param(--size,24px)">
+<img src="icon.svg#:~:param(color:green)&param(--stroke-width:2)">
 ```
 
 ### 3. `url()` function modifier
@@ -132,22 +137,47 @@ The `param()` function can be used as a `<url-modifier>` inside `url()`:
 
 ```css
 .icon {
-  background-image: url("icon.svg" param(--color, green));
+  background-image: url("icon.svg" param(--fill-color: green));
 }
 ```
 
 ### How the SVG consumes parameters
 
-In the external SVG, parameters are exposed as custom environment variables accessible through `env()`:
+In the external SVG, link parameters with a `<dashed-ident>` name are exposed as custom environment variables accessible through `env()`:
 
 ```svg
 <svg xmlns="http://www.w3.org/2000/svg">
   <circle cx="50" cy="50" r="40"
-    fill="env(--color, black)" />
+    fill="env(--fill-color, black)"
+    stroke="black"
+    stroke-width="env(--stroke-width, 1)" />
 </svg>
 ```
 
 The `env()` function's second argument provides a fallback value when no parameter is supplied.
+
+A link parameter named `color` or `accent-color` creates an environment variable of the same name, set to the passed value, rather than a custom environment variable. The SVG UA stylesheet uses these environment variables to set the `color` and `accent-color` properties on the SVG's root element:
+
+```css
+:root {
+  color: env(color, CanvasText);
+  accent-color: env(accent-color, AccentColorText);
+}
+```
+
+As a result, `currentColor` in the SVG uses the passed color, unless the SVG sets `color` itself. If no value is given, `param(color)` passes the element's `color`:
+
+```css
+img {
+  link-parameters: param(color);
+}
+```
+
+```svg
+<svg xmlns="http://www.w3.org/2000/svg">
+  <path fill="currentColor" d="..."/>
+</svg>
+```
 
 ### Merging order
 
@@ -170,15 +200,15 @@ If multiple link parameters have the same name, the last one in the list is used
 
 ```html
 <!-- AFTER: single SVG, parameterized -->
-<img src="icon.svg" style="link-parameters: param(--color, blue)">
-<img src="icon.svg" style="link-parameters: param(--color, red)">
-<img src="icon.svg" style="link-parameters: param(--color, green)">
+<img src="icon.svg" style="link-parameters: param(color: blue)">
+<img src="icon.svg" style="link-parameters: param(color: red)">
+<img src="icon.svg" style="link-parameters: param(color: green)">
 ```
 
 ```svg
 <!-- icon.svg -->
 <svg xmlns="http://www.w3.org/2000/svg">
-  <path fill="env(--color, black)" d="..."/>
+  <path fill="currentColor" d="..."/>
 </svg>
 ```
 
@@ -186,7 +216,7 @@ If multiple link parameters have the same name, the last one in the list is used
 
 ## Key Design Decisions
 
-1. **`env()` rather than `var()` for consumption.** Link parameters are exposed as custom environment variables and consumed by the external SVG through `env()`. These variables are globally scoped within that SVG and do not participate in the cascade, while custom properties consumed through `var()` do. Using environment variables therefore avoids defining how values from the referencing page would interact with the SVG's own cascade.
+1. **`env()` rather than `var()` for consumption.** Link parameters with a `<dashed-ident>` name are exposed as custom environment variables and consumed by the external SVG through `env()`. These variables are globally scoped within that SVG and do not participate in the cascade, while custom properties consumed through `var()` do. Using environment variables therefore avoids defining how values from the referencing page would interact with the SVG's own cascade.
 
 2. **The same property applies to external SVGs referenced in different ways.** The `link-parameters` property works when an element loads an external SVG directly and when CSS image properties on that element reference external SVGs. Authors do not need separate APIs for these cases.
 
@@ -210,17 +240,7 @@ If multiple link parameters have the same name, the last one in the list is used
 
 - **Privacy:** Link parameters are supplied by the referencing page and made available to the SVG as environment variables. They are not included in the SVG resource request.
 
-- **Security:** Link parameters introduce a way for a referencing page to supply CSS values to an external SVG. The external SVG opts into each parameter by explicitly using the corresponding `env()` variable. An SVG loaded as an image retains the restrictions that already apply to SVG images, while an SVG loaded as a document retains the security model of that document context. If consuming a parameter triggers a resource load, that load remains subject to the security checks and policies that normally apply to the relevant CSS property and loading context.
-
----
-
-## Stakeholder Feedback / Opposition
-
-| Stakeholder | Signal | Evidence |
-|---|---|---|
-| **Firefox** | ✅ Positive | Firefox tracks the full specification in [meta bug 1812163](https://bugzilla.mozilla.org/show_bug.cgi?id=1812163). The `link-parameters` property is enabled for external SVG image rendering in Firefox Nightly starting with Firefox 153 ([implementation bug 2022783](https://bugzilla.mozilla.org/show_bug.cgi?id=2022783), [Nightly enablement bug 2046153](https://bugzilla.mozilla.org/show_bug.cgi?id=2046153)). Mozilla has [identified both URL-based mechanisms as follow-up implementation work](https://bugzilla.mozilla.org/show_bug.cgi?id=1812163#c2), with the `url()` modifier tracked in [bug 1812167](https://bugzilla.mozilla.org/show_bug.cgi?id=1812167). |
-| **Safari/WebKit** | No signal | No public position |
-| **Web developers** | ✅ Positive | External SVG styling and coloring are recurring developer pain points. See [State of CSS 2025 Shapes & Graphics pain points](https://2025.stateofcss.com/en-US/features/#shapes_graphics_pain_points). |
+- **Security:** Link parameters introduce a way for a referencing page to supply CSS values to an external SVG. The external SVG opts into each link parameter whose name is a `<dashed-ident>` by explicitly using the corresponding `env()` variable. The `color` and `accent-color` link parameters are applied to the SVG's root element by the SVG UA stylesheet, without the SVG opting in. An SVG loaded as an image retains the restrictions that already apply to SVG images, while an SVG loaded as a document retains the security model of that document context. If consuming a parameter triggers a resource load, that load remains subject to the security checks and policies that normally apply to the relevant CSS property and loading context.
 
 ---
 
